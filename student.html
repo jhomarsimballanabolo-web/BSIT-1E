@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSIT 1E - Student Ledger Terminal</title>
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --border-line: rgba(255, 255, 255, 0.08);
+            --neon-blue: #38bdf8;
+            --neon-green: #22c55e;
+            --neon-red: #ef4444;
+            --premium-silver: #e2e8f0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #030712; color: #f3f4f6; display: flex; min-height: 100vh; }
+
+        .sidebar {
+            width: 280px; background: rgba(10, 15, 30, 0.95);
+            border-right: 1px solid var(--border-line); padding: 30px 20px;
+            display: flex; flex-direction: column; gap: 8px;
+            backdrop-filter: blur(10px); position: fixed; height: 100vh; z-index: 100;
+            transition: transform 0.3s ease;
+        }
+        .sidebar h2 { font-size: 1.3rem; color: #fff; margin-bottom: 5px; text-align: center; font-weight: 700; }
+        .sidebar p.class-tag { font-size: 0.75rem; color: var(--neon-blue); text-align: center; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 25px; }
+        .sidebar a {
+            color: #9ca3af; text-decoration: none; padding: 12px 15px; border-radius: 8px;
+            transition: all 0.2s ease; display: block; font-size: 0.9rem; cursor: pointer;
+        }
+        .sidebar a.active { background: rgba(255, 255, 255, 0.05); color: #fff; box-shadow: inset 3px 0 0 var(--neon-blue); }
+
+        .main-content { flex: 1; margin-left: 280px; padding: 40px; overflow-y: auto; transition: all 0.3s ease; }
+        
+        .menu-toggle-btn {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: var(--card-bg);
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            z-index: 110;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+        }
+        
+        .glass-card {
+            background: var(--card-bg); border: 1px solid var(--border-line);
+            border-radius: 16px; padding: 25px; backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 25px;
+        }
+
+        .student-hero-banner {
+            display: flex; align-items: center; gap: 25px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 25px; margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        
+        .avatar-container {
+            position: relative; width: 90px; height: 90px;
+        }
+        .student-avatar {
+            width: 100%; height: 100%; background: rgba(56, 189, 248, 0.1);
+            border: 2px solid var(--neon-blue); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2.2rem; color: var(--neon-blue);
+            overflow: hidden; object-fit: cover;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+        .student-avatar img {
+            width: 100%; height: 100%; object-fit: cover;
+        }
+        .upload-overlay {
+            position: absolute; bottom: 0; right: 0;
+            background: var(--neon-blue); color: #020617;
+            width: 28px; height: 28px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 0.9rem; font-weight: bold; cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            transition: 0.2s ease;
+        }
+        .upload-overlay:hover { transform: scale(1.1); }
+        #imageInput { display: none; }
+
+        .grid-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .summary-card { background: rgba(3, 7, 18, 0.4); border: 1px solid var(--border-line); border-radius: 12px; padding: 20px; }
+        .summary-card h4 { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+        .summary-card p { font-size: 1.6rem; font-weight: 700; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 0.9rem; }
+        th { color: #94a3b8; text-transform: uppercase; font-size: 0.75rem; background: rgba(255,255,255,0.01); letter-spacing: 0.5px; }
+
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-paid { background: rgba(34, 197, 94, 0.15); color: var(--neon-green); border: 1px solid rgba(34, 197, 94, 0.2); }
+        .badge-unpaid { background: rgba(239, 68, 68, 0.15); color: var(--neon-red); border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        @media (max-width: 768px) {
+            .menu-toggle-btn {
+                display: block; 
+            }
+            .sidebar {
+                transform: translateX(-100%); 
+                box-shadow: 5px 0 25px rgba(0,0,0,0.8);
+            }
+            .sidebar.show-menu {
+                transform: translateX(0); 
+            }
+            .main-content {
+                margin-left: 0; 
+                padding: 80px 20px 20px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="menu-toggle-btn" onclick="toggleSidebarLayout()">☰ Menu</button>
+
+    <div class="sidebar" id="sidebarContainer">
+        <h2>🎓 Student Portal</h2>
+        <p class="class-tag">BSIT 1E Terminal</p>
+        <a class="active">📊 My Statement</a>
+        <a href="index.html" style="margin-top: auto; color: var(--neon-red); font-weight: 600;">🚪 Log Out</a>
+    </div>
+
+    <div class="main-content">
+        
+        <div class="glass-card">
+            <div class="student-hero-banner">
+                <div class="avatar-container">
+                    <div class="student-avatar" id="avatarBox">👤</div>
+                    <label for="imageInput" class="upload-overlay" title="Upload Original Profile Picture">📸</label>
+                    <input type="file" id="imageInput" accept="image/*" onchange="processProfilePicture(this)">
+                </div>
+                <div>
+                    <p style="color: var(--neon-blue); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px;">Authenticated Account Profile</p>
+                    <h1 id="display-student-name" style="color: #fff; font-weight: 800; margin-top: 2px;">Loading Secure Tokens...</h1>
+                    <p style="color: #64748b; font-size: 0.9rem; margin-top: 2px;">Section: Bachelor of Science in Information Technology (BSIT 1E)</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-summary">
+            <div class="summary-card" style="border-left: 3px solid var(--neon-green);">
+                <h4>Total Amount Contributed</h4>
+                <p id="total-paid-counter" style="color: var(--neon-green);">₱0.00</p>
+            </div>
+            <div class="summary-card" style="border-left: 3px solid var(--neon-blue);">
+                <h4>Active Monitored Funds</h4>
+                <p id="active-funds-counter" style="color: var(--neon-blue);">0 Funds</p>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <h3 style="margin-bottom: 15px;">My Personal Fund Ledger Breakdown</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fund Account Title</th>
+                        <th>Status Classification</th>
+                        <th>Your Total Payments</th>
+                    </tr>
+                </thead>
+                <tbody id="personal-ledger-rows">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="glass-card">
+            <h3 style="margin-bottom: 15px;">My Personal Transaction Payment History</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date Cleared</th>
+                        <th>Fund Target Account</th>
+                        <th>Amount Deposited</th>
+                    </tr>
+                </thead>
+                <tbody id="personal-history-rows">
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCbjV5bAgm2OB1scDtqaKLIGqK6eF0xoNo",
+    authDomain: "bsit1e.firebaseapp.com",
+    projectId: "bsit1e",
+    storageBucket: "bsit1e.appspot.com",
+    messagingSenderId: "148853770727",
+    appId: "1:148853770727:web:4b1fe9d82299162a04d542"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// Kunin ang pangalan mula sa LocalStorage
+const studentName = localStorage.getItem('currentLoggedInStudent');
+
+if (studentName) {
+    fetchStudentData(studentName);
+} else {
+    window.location.href = "index.html"; // Pabalikin sa login kung walang user
+}
+async function fetchStudentData(name) {
+    try {
+        // Ipagpalagay natin na ang collection mo ay "students"
+        // at ang document ID ay ang surname ng student
+        const docRef = doc(db, "students", name.split(',')[0].trim());
+        const docSnap = await getDoc(docRef);
+
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            console.log("Data ng estudyante:", data);
+            // Dito mo i-di-display ang data sa HTML mo
+            // document.getElementById('nameDisplay').innerText = data.fullName;
+        } else {
+            console.log("Walang record na nahanap!");
+        }
+    } catch (error) {
+        console.error("Error sa pagkuha ng data:", error);
+    }
+}
+
+        window.onload = function() {
+            evaluateStudentSession();
+        };
+
+        function evaluateStudentSession() {
+            const activeSessionToken = localStorage.getItem('currentLoggedInStudent');
+            
+            if (!activeSessionToken) {
+                alert("Security Error: Unauthenticated identity footprint. Returning to terminal entry gate.");
+                window.location.href = "index.html";
+                return;
+            }
+
+            document.getElementById('display-student-name').innerText = activeSessionToken;
+
+            const savedImage = localStorage.getItem(`avatar_${activeSessionToken}`);
+            if (savedImage) {
+                document.getElementById('avatarBox').innerHTML = `<img src="${savedImage}" alt="Profile">`;
+            }
+
+            const masterFundsList = JSON.parse(localStorage.getItem('bsit1e_custom_funds')) || [];
+            const masterTransactions = JSON.parse(localStorage.getItem('bsit1e_contribs')) || [];
+
+            const myPersonalTransactions = masterTransactions.filter(tx => tx.name === activeSessionToken);
+
+            const grossSumContributed = myPersonalTransactions.reduce((total, current) => total + parseFloat(current.amount), 0);
+            
+            document.getElementById('total-paid-counter').innerText = `₱${grossSumContributed.toFixed(2)}`;
+            document.getElementById('active-funds-counter').innerText = `${masterFundsList.length} Active Funds`;
+
+            const personalLedgerBody = document.getElementById('personal-ledger-rows');
+            personalLedgerBody.innerHTML = '';
+
+            if (masterFundsList.length > 0) {
+                masterFundsList.forEach(fundName => {
+                    const fundPayments = myPersonalTransactions.filter(tx => tx.purpose === fundName);
+                    const totalPaidToThisFund = fundPayments.reduce((total, current) => total + parseFloat(current.amount), 0);
+
+                    const hasPaid = totalPaidToThisFund > 0;
+                    const statusBadge = hasPaid 
+                        ? `<span class="badge badge-paid">✓ Paid</span>` 
+                        : `<span class="badge badge-unpaid">𐄂 Unpaid</span>`;
+
+                    personalLedgerBody.insertAdjacentHTML('beforeend', `
+                        <tr>
+                            <td style="font-weight: 600;">${fundName}</td>
+                            <td>${statusBadge}</td>
+                            <td style="font-weight: 700; color: ${hasPaid ? 'var(--neon-green)' : '#64748b'}">₱${totalPaidToThisFund.toFixed(2)}</td>
+                        </tr>
+                    `);
+                });
+            } else {
+                personalLedgerBody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#64748b; padding:20px;">No active monitored funds or collection balances recorded for this section cycle.</td></tr>`;
+            }
+
+            const personalHistoryBody = document.getElementById('personal-history-rows');
+            personalHistoryBody.innerHTML = '';
+
+            if (myPersonalTransactions.length > 0) {
+                myPersonalTransactions.reverse().forEach(tx => {
+                    personalHistoryBody.insertAdjacentHTML('beforeend', `
+                        <tr>
+                            <td>${tx.date}</td>
+                            <td><span style="font-size:0.8rem; background:rgba(255,255,255,0.04); padding:4px 8px; border-radius:6px;">${tx.purpose}</span></td>
+                            <td style="color: var(--neon-green); font-weight: 600;">+ ₱${parseFloat(tx.amount).toFixed(2)}</td>
+                        </tr>
+                    `);
+                });
+            } else {
+                personalHistoryBody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#64748b; padding:20px;">No transaction entries logged in this account history.</td></tr>`;
+            }
+        }
+
+        function processProfilePicture(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const base64Image = e.target.result;
+                    const activeSessionToken = localStorage.getItem('currentLoggedInStudent');
+                    
+                    localStorage.setItem(`avatar_${activeSessionToken}`, base64Image);
+                    
+                    document.getElementById('avatarBox').innerHTML = `<img src="${base64Image}" alt="Profile">`;
+                };
+                
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function toggleSidebarLayout() {
+            const sidebarElement = document.getElementById('sidebarContainer');
+            sidebarElement.classList.toggle('show-menu');
+            
+            const toggleBtn = document.querySelector('.menu-toggle-btn');
+            if (sidebarElement.classList.contains('show-menu')) {
+                toggleBtn.innerHTML = '✕ Close';
+            } else {
+                toggleBtn.innerHTML = '☰ Menu';
+            }
+        }
+
+        document.querySelectorAll('.sidebar a').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 768) {
+                    document.getElementById('sidebarContainer').classList.remove('show-menu');
+                    document.querySelector('.menu-toggle-btn').innerHTML = '☰ Menu';
+                }
+            });
+        });
+     </script>
+    </body>
+    </html>

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSIT 1E - Treasurer Ledger Terminal</title>
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --border-line: rgba(255, 255, 255, 0.08);
+            --neon-blue: #38bdf8;
+            --neon-green: #22c55e;
+            --neon-red: #ef4444;
+            --premium-silver: #e2e8f0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #030712; color: #f3f4f6; display: flex; min-height: 100vh; }
+
+        /* --- SIDEBAR AT MAIN CONTENT SETUP --- */
+        .sidebar {
+            width: 280px; background: rgba(10, 15, 30, 0.95);
+            border-right: 1px solid var(--border-line); padding: 30px 20px;
+            display: flex; flex-direction: column; gap: 8px;
+            backdrop-filter: blur(10px); position: fixed; height: 100vh; z-index: 100;
+            transition: transform 0.3s ease;
+        }
+        .sidebar h2 { font-size: 1.3rem; color: #fff; margin-bottom: 5px; text-align: center; font-weight: 700; }
+        .sidebar p.class-tag { font-size: 0.75rem; color: var(--neon-blue); text-align: center; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 25px; }
+        .sidebar a {
+            color: #9ca3af; text-decoration: none; padding: 12px 15px; border-radius: 8px;
+            transition: all 0.2s ease; display: block; font-size: 0.9rem; cursor: pointer;
+        }
+        .sidebar a.active { background: rgba(255, 255, 255, 0.05); color: #fff; box-shadow: inset 3px 0 0 var(--neon-blue); }
+
+        .main-content { flex: 1; margin-left: 280px; padding: 40px; overflow-y: auto; transition: all 0.3s ease; }
+        
+        /* --- MOBILE TOGGLE BUTTON --- */
+        .menu-toggle-btn {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: var(--card-bg);
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            z-index: 110;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+        }
+        
+        .glass-card {
+            background: var(--card-bg); border: 1px solid var(--border-line);
+            border-radius: 16px; padding: 25px; backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 25px;
+        }
+
+        .grid-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .summary-card { background: rgba(3, 7, 18, 0.4); border: 1px solid var(--border-line); border-radius: 12px; padding: 20px; }
+        .summary-card h4 { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
+        .summary-card p { font-size: 1.6rem; font-weight: 700; }
+
+        /* Form Controls */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px; }
+        .form-control {
+            width: 100%; padding: 12px; background: rgba(3, 7, 18, 0.6); 
+            border: 1px solid var(--border-line); border-radius: 8px; 
+            color: #fff; font-size: 0.95rem; transition: 0.2s;
+        }
+        .form-control:focus { border-color: var(--neon-blue); outline: none; }
+        
+        .btn {
+            padding: 12px 20px; border-radius: 8px; font-weight: 600; cursor: pointer;
+            border: none; transition: 0.2s; font-size: 0.95rem; width: 100%;
+        }
+        .btn-primary { background: var(--neon-blue); color: #020617; }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 0.9rem; }
+        th { color: #94a3b8; text-transform: uppercase; font-size: 0.75rem; background: rgba(255,255,255,0.01); letter-spacing: 0.5px; }
+
+        .btn-delete { background: none; border: none; color: var(--neon-red); cursor: pointer; font-size: 0.85rem; }
+        .btn-delete:hover { text-decoration: underline; }
+
+        /* --- MEDIA QUERY PARA SA CELLPHONE AT TABLET --- */
+        @media (max-width: 768px) {
+            .menu-toggle-btn { display: block; }
+            .sidebar { transform: translateX(-100%); box-shadow: 5px 0 25px rgba(0,0,0,0.8); }
+            .sidebar.show-menu { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 80px 20px 20px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="menu-toggle-btn" onclick="toggleSidebarLayout()">☰ Menu</button>
+
+    <div class="sidebar" id="sidebarContainer">
+        <h2>💰 Treasurer Portal</h2>
+        <p class="class-tag">BSIT 1E Terminal</p>
+        <a class="active">📈 Core Ledger Console</a>
+        <a href="index.html" style="margin-top: auto; color: var(--neon-red); font-weight: 600;">🚪 Log Out</a>
+    </div>
+
+    <div class="main-content">
+        
+        <div class="glass-card">
+            <p style="color: var(--neon-blue); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px;">Administrative Authority Console</p>
+            <h1 style="color: #fff; font-weight: 800; margin-top: 2px;">Class Fund Control Panel</h1>
+            <p style="color: #64748b; font-size: 0.9rem; margin-top: 2px;">Section Cycle: Bachelor of Science in Information Technology (BSIT 1E)</p>
+        </div>
+
+        <div class="grid-summary">
+            <div class="summary-card" style="border-left: 3px solid var(--neon-green);">
+                <h4>Total Vault Balance</h4>
+                <p id="total-vault-counter" style="color: var(--neon-green);">₱0.00</p>
+            </div>
+            <div class="summary-card" style="border-left: 3px solid var(--neon-blue);">
+                <h4>Registered Fund Accounts</h4>
+                <p id="active-accounts-counter" style="color: var(--neon-blue);">0 Accounts</p>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; margin-bottom: 25px;">
+            
+            <div class="glass-card" style="margin-bottom: 0;">
+                <h3 style="margin-bottom: 15px; color: var(--neon-blue);">Initialize Collection Fund</h3>
+                <div class="form-group">
+                    <label>Fund Account Title</label>
+                    <input type="text" id="newFundTitle" class="form-control" placeholder="e.g., Popcorn Project, Project ACT">
+                </div>
+                <button class="btn btn-primary" onclick="createNewFundAccount()">Create Fund Account</button>
+            </div>
+
+            <div class="glass-card" style="margin-bottom: 0;">
+                <h3 style="margin-bottom: 15px; color: var(--neon-green);">Log Student Deposit</h3>
+                <div class="form-group">
+                    <label>Student Full Name</label>
+                    <input type="text" id="txStudentName" class="form-control" placeholder="Type name to see suggestions..." list="students-list">
+                    
+                    <datalist id="students-list">
+                        <option value="BANAAG, DARREN ALMONTE"></option>
+                        <option value="BANGANILLO, LANZ ANDERZON ASISTIN"></option>
+                        <option value="BERGANTIN, MARK NATHANIEL UNIRA"></option>
+                        <option value="BOA, ANDREI BYRON ELIPTICO"></option>
+                        <option value="BOLO, JHOMAR SIMBALLANA"></option>
+                        <option value="BRAZA, PETER JOHN PAUL TANGALIN"></option>
+                        <option value="CORALES, JOHN RONI COMIA"></option>
+                        <option value="DAGAMI, JOHN ROMYL ADRIANE ILAGAN"></option>
+                        <option value="DE CASTRO, SID CHARLEMAIGNE POBLETE"></option>
+                        <option value="DEL ROSARIO, JOHN HAROLD GARCIA"></option>
+                        <option value="DORADO, CEDRICK MAGPANTAY"></option>
+                        <option value="GATDULA, JOHN REI LAGANZON"></option>
+                        <option value="LUISTRO, GERALD BERNABE"></option>
+                        <option value="MERCADO, MICO GUBI"></option>
+                        <option value="PAMAYBAY, JIMCARL BANAAG"></option>
+                        <option value="PESIGAN, RENZ ANDRELL BATHAN"></option>
+                        <option value="PIOL, JANN PAUL GEPOLLA"></option>
+                        <option value="RAZON, JOHANNE TOLENTINO"></option>
+                        <option value="ROSALINAS, JOHN ARNIE ENCINAS"></option>
+                        <option value="SANGALANG, SHEDRICK CALDERON"></option>
+                        <option value="SINAG, MARTIN JOSEPH HERBIO"></option>
+                        <option value="ALIVIA, ALLEN CACHERO"></option>
+                        <option value="ARAJA, JENALYN GREGORIO"></option>
+                        <option value="ASIA, ZHYRISE MAE AURIN"></option>
+                        <option value="BANGANILLO, ALLYCA ESTORES"></option>
+                        <option value="BUGAY, LESLIE ANNE MORETO"></option>
+                        <option value="DAMASCO, REMALYN CANCINO"></option>
+                        <option value="ESTORES, GIANNE BESIDA"></option>
+                        <option value="NICAR, PATRICIA VALDERAMA"></option>
+                        <option value="RODIL, KATE YLLISA SANORJO"></option>
+                        <option value="TAÑO, JASMINE MALAYO"></option>
+                    </datalist>
+                </div>
+                <div class="form-group">
+                    <label>Target Fund Account</label>
+                    <select id="txTargetFund" class="form-control">
+                        <option value="">-- Select Active Target --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Amount Deposited (PHP)</label>
+                    <input type="number" id="txAmount" class="form-control" placeholder="0.00" step="0.01">
+                </div>
+                <button class="btn btn-primary" style="background: var(--neon-green);" onclick="recordStudentTransaction()">Commit Deposit Entry</button>
+            </div>
+
+        </div>
+
+        <div class="glass-card">
+            <h3 style="margin-bottom: 15px;">Active Monitored Accounts Ledger</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fund Account Title</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="master-funds-rows">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="glass-card">
+            <h3 style="margin-bottom: 15px;">Global Transaction Ledger Vault</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date Cleared</th>
+                        <th>Student Name</th>
+                        <th>Fund Target Account</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="master-tx-rows">
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        window.onload = function() {
+            refreshTerminalConsole();
+        };
+
+        function refreshTerminalConsole() {
+            const masterFundsList = JSON.parse(localStorage.getItem('bsit1e_custom_funds')) || [];
+            const masterTransactions = JSON.parse(localStorage.getItem('bsit1e_contribs')) || [];
+
+            const netVaultGross = masterTransactions.reduce((total, current) => total + parseFloat(current.amount), 0);
+            document.getElementById('total-vault-counter').innerText = `₱${netVaultGross.toFixed(2)}`;
+            document.getElementById('active-accounts-counter').innerText = `${masterFundsList.length} Active Accounts`;
+
+            const selectDropdown = document.getElementById('txTargetFund');
+            selectDropdown.innerHTML = '<option value="">-- Select Active Target --</option>';
+            masterFundsList.forEach(fund => {
+                selectDropdown.insertAdjacentHTML('beforeend', `<option value="${fund}">${fund}</option>`);
+            });
+
+            const fundsTableBody = document.getElementById('master-funds-rows');
+            fundsTableBody.innerHTML = '';
+            if (masterFundsList.length > 0) {
+                masterFundsList.forEach((fund, index) => {
+                    fundsTableBody.insertAdjacentHTML('beforeend', `
+                        <tr>
+                            <td style="font-weight: 600;">${fund}</td>
+                            <td><button class="btn-delete" onclick="deleteFundAccount(${index})">Purge Account</button></td>
+                        </tr>
+                    `);
+                });
+            } else {
+                fundsTableBody.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#64748b; padding:15px;">No active core accounts registered.</td></tr>`;
+            }
+
+            const txTableBody = document.getElementById('master-tx-rows');
+            txTableBody.innerHTML = '';
+            if (masterTransactions.length > 0) {
+                masterTransactions.reverse().forEach((tx, actualIndex) => {
+                    const realIndex = (masterTransactions.length - 1) - actualIndex;
+                    txTableBody.insertAdjacentHTML('beforeend', `
+                        <tr>
+                            <td>${tx.date}</td>
+                            <td style="font-weight: 600; color: #fff;">${tx.name}</td>
+                            <td><span style="font-size:0.8rem; background:rgba(255,255,255,0.04); padding:4px 8px; border-radius:6px;">${tx.purpose}</span></td>
+                            <td style="color: var(--neon-green); font-weight: 700;">₱${parseFloat(tx.amount).toFixed(2)}</td>
+                            <td><button class="btn-delete" onclick="voidTransactionEntry(${realIndex})">Void Entry</button></td>
+                        </tr>
+                    `);
+                });
+            } else {
+                txTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:15px;">No vault transaction data packets found.</td></tr>`;
+            }
+        }
+
+        function createNewFundAccount() {
+            const titleInput = document.getElementById('newFundTitle');
+            const targetTitle = titleInput.value.trim();
+
+            if (!targetTitle) {
+                alert("Validation Error: Account title node cannot deploy blank.");
+                return;
+            }
+
+            let masterFundsList = JSON.parse(localStorage.getItem('bsit1e_custom_funds')) || [];
+            if (masterFundsList.includes(targetTitle)) {
+                alert("Security Loop: Duplicate account identity recognized inside database logs.");
+                return;
+            }
+
+            masterFundsList.push(targetTitle);
+            localStorage.setItem('bsit1e_custom_funds', JSON.stringify(masterFundsList));
+            titleInput.value = '';
+            refreshTerminalConsole();
+        }
+
+        function recordStudentTransaction() {
+            const studentNameInput = document.getElementById('txStudentName').value.trim();
+            const targetFundInput = document.getElementById('txTargetFund').value;
+            const amountInput = document.getElementById('txAmount').value;
+
+            if (!studentNameInput || !targetFundInput || !amountInput) {
+                alert("Data Core Alert: All transmission parameters must contain structural payload values.");
+                return;
+            }
+
+            const parsedCashNode = parseFloat(amountInput);
+            if (isNaN(parsedCashNode) || parsedCashNode <= 0) {
+                alert("Validation Fault: Financial input calculations require real value formats.");
+                return;
+            }
+
+            const standardDateStamp = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+            const transactionObjectPayload = {
+                date: standardDateStamp,
+                name: studentNameInput,
+                purpose: targetFundInput,
+                amount: parsedCashNode
+            };
+
+            let masterTransactions = JSON.parse(localStorage.getItem('bsit1e_contribs')) || [];
+            masterTransactions.push(transactionObjectPayload);
+            localStorage.setItem('bsit1e_contribs', JSON.stringify(masterTransactions));
+
+            document.getElementById('txStudentName').value = '';
+            document.getElementById('txTargetFund').value = '';
+            document.getElementById('txAmount').value = '';
+
+            refreshTerminalConsole();
+        }
+
+        function deleteFundAccount(indexPosition) {
+            if (confirm("Dangerous Operation Request: Are you absolute on wiping this target database node?")) {
+                let masterFundsList = JSON.parse(localStorage.getItem('bsit1e_custom_funds')) || [];
+                masterFundsList.splice(indexPosition, 1);
+                localStorage.setItem('bsit1e_custom_funds', JSON.stringify(masterFundsList));
+                refreshTerminalConsole();
+            }
+        }
+
+        function voidTransactionEntry(indexPosition) {
+            if (confirm("Audit Clearance Request: Void selected transaction data entry permanently?")) {
+                let masterTransactions = JSON.parse(localStorage.getItem('bsit1e_contribs')) || [];
+                masterTransactions.splice(indexPosition, 1);
+                localStorage.setItem('bsit1e_contribs', JSON.stringify(masterTransactions));
+                refreshTerminalConsole();
+            }
+        }
+
+        function toggleSidebarLayout() {
+            const sidebarElement = document.getElementById('sidebarContainer');
+            sidebarElement.classList.toggle('show-menu');
+            
+            const toggleBtn = document.querySelector('.menu-toggle-btn');
+            if (sidebarElement.classList.contains('show-menu')) {
+                toggleBtn.innerHTML = '✕ Close';
+            } else {
+                toggleBtn.innerHTML = '☰ Menu';
+            }
+        }
+
+        document.querySelectorAll('.sidebar a').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth <= 768) {
+                    document.getElementById('sidebarContainer').classList.remove('show-menu');
+                    document.querySelector('.menu-toggle-btn').innerHTML = '☰ Menu';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

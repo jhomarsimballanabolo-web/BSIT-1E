@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSIT 1E - Advanced Multi-Ledger Console</title>
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --border-line: rgba(255, 255, 255, 0.08);
+            --neon-blue: #38bdf8;
+            --neon-green: #22c55e;
+            --neon-red: #ef4444;
+            --amber-warn: #eab308;
+            --text-main: #f3f4f6;
+            --text-muted : #64748b;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #030712; color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar {
+            width: 280px; background: rgba(10, 15, 30, 0.85);
+            border-right: 1px solid var(--border-line); padding: 30px 20px;
+            display: flex; flex-direction: column; gap: 8px;
+            backdrop-filter: blur(10px); position: fixed; height: 100vh; z-index: 10;
+        }
+        .sidebar h2 { font-size: 1.3rem; color: #fff; margin-bottom: 5px; text-align: center; font-weight: 700; }
+        .sidebar p.class-tag { font-size: 0.75rem; color: var(--neon-blue); text-align: center; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 25px; }
+        .sidebar a {
+            color: #9ca3af; text-decoration: none; padding: 12px 15px; border-radius: 8px;
+            transition: all 0.2s ease; display: block; font-size: 0.9rem; cursor: pointer;
+        }
+        .sidebar a:hover, .sidebar a.active { background: rgba(255, 255, 255, 0.05); color: #fff; box-shadow: inset 3px 0 0 var(--neon-blue); }
+
+        .main-content { flex: 1; margin-left: 280px; padding: 40px; overflow-y: auto; }
+        
+        .glass-card {
+            background: var(--card-bg); border: 1px solid var(--border-line);
+            border-radius: 16px; padding: 25px; backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 25px;
+        }
+
+        .flex-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
+
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }
+        .form-group input, .form-group select { padding: 11px; background: rgba(2, 6, 23, 0.7); border: 1px solid var(--border-line); color: #fff; border-radius: 8px; outline: none; font-size: 0.9rem; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--neon-blue); }
+        
+        .filter-bar { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+
+        .btn { padding: 12px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px; }
+        .btn-primary { background: var(--neon-blue); color: #020617; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(56, 189, 248, 0.2); }
+        .btn-danger { background: rgba(239, 68, 68, 0.2); color: var(--neon-red); border: 1px solid rgba(239, 68, 68, 0.4); }
+        .btn-danger:hover { background: var(--neon-red); color: #fff; }
+        .btn-print { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border-line); }
+        .btn-print:hover { background: #fff; color: #020617; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 0.9rem; vertical-align: middle; }
+        th { color: #94a3b8; text-transform: uppercase; font-size: 0.75rem; background: rgba(255,255,255,0.01); letter-spacing: 0.5px; }
+        tr:hover td { background: rgba(255,255,255,0.01); }
+
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-paid { background: rgba(34, 197, 94, 0.15); color: var(--neon-green); border: 1px solid rgba(34, 197, 94, 0.2); }
+        .badge-unpaid { background: rgba(239, 68, 68, 0.15); color: var(--neon-red); border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        .split-pane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+
+        .avatar-circle { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3); vertical-align: middle; }
+        .avatar-flex-row { display: flex; align-items: center; gap: 12px; }
+        
+        .modal-popup-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(6px); z-index: 1000; display: none; justify-content: center; align-items: center; }
+        .profile-hub-card { background: #0f172a; border: 1px solid var(--border-line); width: 440px; padding: 30px; border-radius: 16px; box-shadow: 0 25px 50px rgba(0,0,0,0.6); position: relative; }
+        .hub-divider { border-top: 1px solid var(--border-line); margin: 18px 0; }
+
+        #print-manifest-dom { display: none; }
+        @media print {
+            body * { display: none !important; }
+            #print-manifest-dom, #print-manifest-dom * { display: block !important; background: transparent !important; color: #000 !important; }
+            #print-manifest-dom table, #print-manifest-dom th, #print-manifest-dom td { display: table !important; border: 1px solid #000 !important; border-collapse: collapse !important; padding: 10px !important; }
+            #print-manifest-dom th { background: #f1f5f9 !important; font-weight: bold !important; text-transform: uppercase !important; font-size: 0.75rem !important; }
+            #print-manifest-dom td { font-size: 0.85rem !important; }
+            .print-header-seal { display: block !important; text-align: center; margin-bottom: 25px; border-bottom: 3px double #000; padding-bottom: 12px; }
+            .print-header-seal h2 { font-size: 1.4rem; font-weight: 800; }
+        }
+        .print-header-seal { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>💰 Treasurer Engine</h2>
+        <p class="class-tag">Multi-Ledger Admin</p>
+        <a class="active">🏛️ Full-Year Master Matrix</a>
+        <a href="index.html" style="margin-top: auto; color: var(--neon-red); font-weight: 600;">🚪 Exit Terminal</a>
+    </div>
+
+    <div class="main-content">
+
+        <div class="flex-header">
+            <div>
+                <h1 style="color: #fff; font-weight: 700;">Full-Year Multi-Ledger Matrix</h1>
+                <p style="color: #64748b; font-size: 0.95rem;">Representative Control Console — Add, edit, or purge target ledger titles dynamically</p>
+            </div>
+            <button class="btn btn-print" onclick="executePrintReportSystem()">🖨️ Export Audit Report</button>
+        </div>
+
+        <div class="action-area-panels">
+            <div class="split-pane-grid">
+                
+                <div class="glass-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <h3>Ledger Target Title Settings</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; margin-bottom: 15px;">Add active collection objectives or clear obsolete targets (like vacation ambagans).</p>
+                        
+                        <form id="createFundForm" onsubmit="createNewFundTitle(event)">
+                            <div class="form-group" style="margin-bottom: 15px;">
+                                <label>Initialize New Target Title</label>
+                                <input type="text" id="new-fund-title" placeholder="e.g., Popcorn Fundraiser, NSTP Project ACT" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="width: 100%;">Create New Ledger Choice</button>
+                        </form>
+                    </div>
+
+                    <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed var(--border-line);">
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label style="color: var(--neon-red);">⚠️ Purge Obsolete Target Ledger</label>
+                            <select id="delete-fund-selector" style="border-color: rgba(239, 68, 68, 0.3); background: rgba(2,6,23,0.9);"></select>
+                        </div>
+                        <button onclick="deleteExistingFundLedger()" class="btn btn-danger" style="width: 100%;">❌ Delete Selected Ledger & Info</button>
+                    </div>
+                </div>
+
+                <div class="glass-card">
+                    <h3>Log Student Collection Payment</h3>
+                    <form id="postPaymentForm" style="margin-top: 15px;" onsubmit="logStudentPayment(event)">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Target Ledger Title</label>
+                                <select id="payment-fund-target" onchange="synchronizeTrackerMatrixView()" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Student Associate</label>
+                                <select id="payment-student-target" required></select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Amount Settled (PHP)</label>
+                                <input type="number" step="0.01" id="payment-amount" placeholder="0.00" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Date Received</label>
+                                <input type="date" id="payment-date" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="background: var(--neon-green); width: 100%;">Record Entry Receipt</button>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <h3>Interactive Financial Query Filters</h3>
+            <div class="filter-bar" style="margin-top: 15px;">
+                <input type="text" id="searchFilter" placeholder="🔍 Search student name entries..." oninput="processLedgerQueryEngine()">
+                
+                <select id="dateRangeFilter" onchange="handlePresetDateFilters()">
+                    <option value="all">All School Year Spans</option>
+                    <option value="daily">Today's Transactions (Daily)</option>
+                    <option value="weekly">7-Day Range Cycle (Weekly)</option>
+                    <option value="monthly">30-Day Range Cycle (Monthly)</option>
+                    <option value="custom">Custom Calendar Bound Match</option>
+                </select>
+
+                <input type="date" id="startDateCustom" onchange="processLedgerQueryEngine()">
+                <input type="date" id="endDateCustom" onchange="processLedgerQueryEngine()">
+            </div>
+
+            <h3 style="margin-top: 25px; font-size: 0.9rem; text-transform: uppercase; color: #94a3b8;">Unified Academic Year Transaction Sheet (Archive Logs)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date Processed</th>
+                        <th>Student Associate Name</th>
+                        <th>Ledger Category Allocation</th>
+                        <th>Amount Audited</th>
+                        <th class="no-print">System Options</th>
+                    </tr>
+                </thead>
+                <tbody id="master-transaction-rows"></tbody>
+            </table>
+        </div>
+
+        <div class="glass-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap;">
+                <div>
+                    <h3>Active Roster Status Monitor for Selected Fund Ledger</h3>
+                    <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">Click any student row profile to inspect overall breakdown balance matrix</p>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <div class="form-group">
+                        <select id="filter-status-view" onchange="synchronizeTrackerMatrixView()" style="background:#090f1d; border-color:var(--neon-blue); padding:8px 12px; font-size:0.8rem;">
+                            <option value="all">Show Full Section Roster</option>
+                            <option value="unpaid">Isolate Unpaid Accounts Only</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="min-width: 220px;">
+                        <select id="monitor-fund-selector" onchange="synchronizeTrackerMatrixView()" style="background:#090f1d; border-color:var(--neon-blue); padding:8px 12px; font-size:0.8rem;">
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student Name Identity</th>
+                        <th>Class Section Role</th>
+                        <th>Payment Tracking Status</th>
+                        <th>Total Volume Credited</th>
+                        <th class="no-print">Console Options</th>
+                    </tr>
+                </thead>
+                <tbody id="roster-status-tracking-matrix"></tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <div id="profileHubWindowModal" class="modal-popup-overlay" onclick="closeIndividualProfileHub()">
+        <div class="profile-hub-card" onclick="event.stopPropagation()">
+            <div style="display:flex; align-items:center; gap:15px; margin-bottom:5px;">
+                <div id="hub-avatar" class="avatar-circle" style="width:55px; height:55px; font-size:1.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.4);"></div>
+                <div>
+                    <h2 id="hub-student-title" style="font-size:1.15rem; color:#fff; font-weight:700; line-height:1.2;">---</h2>
+                    <p style="color:var(--neon-blue); font-size:0.7rem; font-weight:700; letter-spacing:1px; margin-top:2px;">TREASURY REGISTRY STATEMENT</p>
+                </div>
+            </div>
+
+            <div class="hub-divider"></div>
+            <h4 style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">Category Allocation Fund Breakdown</h4>
+            <div id="hub-fund-progress-rows" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+            <div class="hub-divider"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.2); padding:12px 16px; border-radius:8px; border:1px solid var(--border-line);">
+                <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Total Capital Credited:</span>
+                <span id="hub-grand-total" style="font-size:1.15rem; font-weight:700; color:var(--neon-green);">₱0.00</span>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; margin-top:20px;">
+                <button class="btn" style="background:rgba(255,255,255,0.05); color:#fff; padding:10px 20px;" onclick="closeIndividualProfileHub()">Dismiss Hub View</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🖨️ SYSTEM PRINT CONTAINER WRAPPER -->
+    <div id="print-manifest-dom">
+        <div class="print-header-seal">
+            <h2>LEMERY COLLEGES INC.</h2>
+            <p>Bachelor of Science in Information Technology — Section 1E</p>
+            <p style="font-size: 0.85rem; margin-top: 4px; font-weight:bold;">Official Treasury Ledger Audit Statement — General Balance Manifest Sheet</p>
+        </div>
+        <div id="print-data-output-wrapper"></div>
+    </div>
+
+    <script>
+        const studentRoster = [
+            "BANAAG, DARREN ALMONTE", "BANGANILLO, LANZ ANDERZON ASISTIN", "BERGANTIN, MARK NATHANIEL UNIRA",
+            "BOA, ANDREI BYRON ELIPTICO", "BOLO, JHOMAR SIMBALLANA", "BRAZA, PETER JOHN PAUL TANGALIN",
+            "CORALES, JOHN RONI COMIA", "DAGAMI, JOHN ROMYL ADRIANE ILAGAN", "DE CASTRO, SID CHARLEMAIGNE POBLETE",
+            "DEL ROSARIO, JOHN HAROLD GARCIA", "DORADO, CEDRICK MAGPANTAY", "GATDULA, JOHN REI LAGANZON",
+            "LUISTRO, GERALD BERNABE", "MERCADO, MICO GUBI", "PAMAYBAY, JIMCARL BANAAG",
+            "PESIGAN, RENZ ANDRELL BATHAN", "PIOL, JANN PAUL GEPOLLA", "RAZON, JOHANNE TOLENTINO",
+            "ROSALINAS, JOHN ARNIE ENCINAS", "SANGALANG, SHEDRICK CALDERON", "SINAG, MARTIN JOSEPH HERBIO",
+            "ALIVIA, ALLEN CACHERO", "ARAJA, JENALYN GREGORIO", "ASIA, ZHYRISE MAE AURIN",
+            "BANGANILLO, ALLYCA ESTORES", "BUGAY, LESLIE ANNE MORETO",
+            "DAMASCO, REMALYN CANCINO", "ESTORES, GIANNE BESIDA", "NICAR, PATRICIA VALDERAMA",
+            "RODIL, KATE YLLISA SANORJO", "TAÑO, JASMINE MALAYO"
+        ];
+
+        let managedFundsList = JSON.parse(localStorage.getItem('bsit1e_custom_funds')) || ["General Class Fund", "NSTP Project ACT", "Popcorn Fundraiser"];
+        let transactions = JSON.parse(localStorage.getItem('bsit1e_contribs')) || [];
+
+        function calculateAvatarColorSignature(nameText) {
+            let sumHash = 0;
+            for (let i = 0; i < nameText.length; i++) {
+                sumHash = nameText.charCodeAt(i) + ((sumHash << 5) - sumHash);
+            }
+            const structuralPalettes = [
+                '#0284c7', '#0369a1', '#0f766e', '#115e59', '#166534', 
+                '#15803d', '#b45309', '#a16207', '#be123c', '#9f1239'
+            ];
+            return structuralPalettes[Math.abs(sumHash) % structuralPalettes.length];
+        }
+
+        window.onload = function() {
+            setInitialDefaultDateValue();
+            hydrateDropdownMenus();
+            processLedgerQueryEngine();
+        };
+
+        function setInitialDefaultDateValue() {
+            document.getElementById('payment-date').value = new Date().toISOString().split('T')[0];
+        }
+
+        function hydrateDropdownMenus() {
+            const targetSelect = document.getElementById('payment-fund-target');
+            const monitorSelect = document.getElementById('monitor-fund-selector');
+            const deleteSelect = document.getElementById('delete-fund-selector');
+            
+            targetSelect.innerHTML = '';
+            monitorSelect.innerHTML = '';
+            deleteSelect.innerHTML = '';
+
+            managedFundsList.forEach(fund => {
+                let optA = document.createElement('option'); optA.value = fund; optA.innerText = fund;
+                let optB = document.createElement('option'); optB.value = fund; optB.innerText = fund;
+                let optC = document.createElement('option'); optC.value = fund; optC.innerText = fund;
+                targetSelect.appendChild(optA);
+                monitorSelect.appendChild(optB);
+                deleteSelect.appendChild(optC);
+            });
+
+            const studentSelect = document.getElementById('payment-student-target');
+            studentSelect.innerHTML = '';
+            studentRoster.sort().forEach(st => {
+                let opt = document.createElement('option'); opt.value = st; opt.innerText = st;
+                studentSelect.appendChild(opt);
+            });
+        }
+
+        function createNewFundTitle(event) {
+            event.preventDefault();
+            const fundInput = document.getElementById('new-fund-title').value.trim();
+            
+            if(!managedFundsList.includes(fundInput)) {
+                managedFundsList.push(fundInput);
+                localStorage.setItem('bsit1e_custom_funds', JSON.stringify(managedFundsList));
+                hydrateDropdownMenus();
+                document.getElementById('new-fund-title').value = '';
+                document.getElementById('monitor-fund-selector').value = fundInput;
+                synchronizeTrackerMatrixView();
+            } else {
+                alert("Attention: A data fund register ledger by that title already stands active.");
+            }
+        }
+
+        // 🔥 REPRESENTATIVE ACTION: REMOVE SELECTED LEDGER AND WIPE TIE-IN LOG DATA
+        function deleteExistingFundLedger() {
+            const targetToDelete = document.getElementById('delete-fund-selector').value;
+            
+            if (!targetToDelete) return;
+
+            const trackingPrompt = `CONFIRM PURGE CONSOLE ACTION:\n\nAre you sure you want to delete the target ledger: "${targetToDelete}"?\n\nThis action will completely wipe out this title option and permanently drop all logged collection records associated with it from the history files. This cannot be undone.`;
+            
+            if (confirm(trackingPrompt)) {
+                managedFundsList = managedFundsList.filter(fund => fund !== targetToDelete);
+                localStorage.setItem('bsit1e_custom_funds', JSON.stringify(managedFundsList));
+
+                transactions = transactions.filter(tx => tx.purpose !== targetToDelete);
+                localStorage.setItem('bsit1e_contribs', JSON.stringify(transactions));
+
+                hydrateDropdownMenus();
+                processLedgerQueryEngine();
+                
+                alert(`Purge Complete: Ledger context "${targetToDelete}" and all its transaction logs have been wiped clean.`);
+            }
+        }
+
+        function logStudentPayment(event) {
+            event.preventDefault();
+            const targetFund = document.getElementById('payment-fund-target').value;
+            const student = document.getElementById('payment-student-target').value;
+            const amount = parseFloat(document.getElementById('payment-amount').value);
+            const dateVal = document.getElementById('payment-date').value;
+
+            const cleanDate = new Date(dateVal).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+            const txLogNode = { date: cleanDate, name: student, purpose: targetFund, amount: amount, rawDate: dateVal };
+            transactions.push(txLogNode);
+            
+            localStorage.setItem('bsit1e_contribs', JSON.stringify(transactions));
+            
+            document.getElementById('payment-amount').value = '';
+            processLedgerQueryEngine();
+            alert(`Archive Log Locked: Payment processed for ${student} under category allocation [${targetFund}].`);
+        }
+
+        function removeTransactionEntry(index) {
+            if(confirm("Confirm Void Request: Drop this income ledger transaction statement permanently from the archive list?")) {
+                transactions.splice(index, 1);
+                localStorage.setItem('bsit1e_contribs', JSON.stringify(transactions));
+                processLedgerQueryEngine();
+            }
+        }
+
+        function handlePresetDateFilters() {
+            const rangeType = document.getElementById('dateRangeFilter').value;
+            const startInput = document.getElementById('startDateCustom');
+            const endInput = document.getElementById('endDateCustom');
+            const today = new Date();
+
+            if (rangeType === 'all') {
+                startInput.value = ''; endInput.value = '';
+            } else if (rangeType === 'daily') {
+                const ISOString = today.toISOString().split('T')[0];
+                startInput.value = ISOString; endInput.value = ISOString;
+            } else if (rangeType === 'weekly') {
+                const pastDate = new Date(); pastDate.setDate(today.getDate() - 7);
+                startInput.value = pastDate.toISOString().split('T')[0];
+                endInput.value = today.toISOString().split('T')[0];
+            } else if (rangeType === 'monthly') {
+                const pastDate = new Date(); pastDate.setDate(today.getDate() - 30);
+                startInput.value = pastDate.toISOString().split('T')[0];
+                endInput.value = today.toISOString().split('T')[0];
+            }
+            processLedgerQueryEngine();
+        }
+
+        function processLedgerQueryEngine() {
+            const searchTerm = document.getElementById('searchFilter').value.trim().toUpperCase();
+            const startDateStr = document.getElementById('startDateCustom').value;
+            const endDateStr = document.getElementById('endDateCustom').value;
+            
+            const transactionTableBody = document.getElementById('master-transaction-rows');
+            transactionTableBody.innerHTML = '';
+
+            transactions.forEach((tx, idx) => {
+                const matchesText = tx.name.toUpperCase().includes(searchTerm) || tx.purpose.toUpperCase().includes(searchTerm);
+                
+                let matchesDate = true;
+                if(startDateStr && tx.rawDate < startDateStr) matchesDate = false;
+                if(endDateStr && tx.rawDate > endDateStr) matchesDate = false;
+
+                if (matchesText && matchesDate) {
+                    transactionTableBody.insertAdjacentHTML('afterbegin', `
+                        <tr>
+                            <td>${tx.date}</td>
+                            <td style="font-weight:600;">${tx.name}</td>
+                            <td><span style="font-size:0.8rem; background:rgba(255,255,255,0.04); padding:4px 8px; border-radius:6px; color:#cbd5e1;">${tx.purpose}</span></td>
+                            <td style="color:var(--neon-green)">+ ₱${parseFloat(tx.amount).toFixed(2)}</td>
+                            <td class="no-print">
+                                <button onclick="removeTransactionEntry(${idx})" style="background:transparent; border:none; color:var(--neon-red); cursor:pointer; font-weight:600;">❌ Delete</button>
+                            </td>
+                        </tr>
+                    `);
+                }
+            });
+
+            if (transactionTableBody.innerHTML === '') {
+                transactionTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">No ledger entries match specified query filters.</td></tr>';
+            }
+
+            synchronizeTrackerMatrixView();
+        }
+
+        function synchronizeTrackerMatrixView() {
+            const targetMonitoringFund = document.getElementById('monitor-fund-selector').value;
+            const viewStatusToken = document.getElementById('filter-status-view').value;
+            const statusTableBody = document.getElementById('roster-status-tracking-matrix');
+            statusTableBody.innerHTML = '';
+
+            if(!targetMonitoringFund) {
+                statusTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">No active target ledger selected or active.</td></tr>';
+                return;
+            }
+
+            studentRoster.sort().forEach(studentName => {
+                const studentPayments = transactions.filter(t => t.name === studentName && t.purpose === targetMonitoringFund);
+                const grossPaidVolume = studentPayments.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+                const isPaid = grossPaidVolume > 0;
+                
+                if(viewStatusToken === 'unpaid' && isPaid) return;
+
+                const statusBadge = isPaid 
+                    ? `<span class="badge badge-paid">✓ Paid Ledger</span>` 
+                    : `<span class="badge badge-unpaid">𐄂 Unpaid</span>`;
+
+                const initialSym = studentName.charAt(0);
+                const colorHex = calculateAvatarColorSignature(studentName);
+
+                statusTableBody.insertAdjacentHTML('beforeend', `
+                    <tr style="cursor:pointer;" onclick="openIndividualProfileHub('${studentName}')">
+                        <td>
+                            <div class="avatar-flex-row">
+                                <div class="avatar-circle" style="background-color:${colorHex};">${initialSym}</div>
+                                <span style="font-weight:600; color:#fff;">${studentName}</span>
+                            </div>
+                        </td>
+                        <td style="color:#94a3b8; font-size:0.85rem;">BSIT 1E</td>
+                        <td>${statusBadge}</td>
+                        <td style="font-weight:700; color:${isPaid ? 'var(--neon-green)' : '#64748b'}">₱${grossPaidVolume.toFixed(2)}</td>
+                        <td class="no-print">
+                            <button class="btn btn-print" style="padding:4px 10px; font-size:0.65rem;" onclick="event.stopPropagation(); openIndividualProfileHub('${studentName}')">🎫 Inspect Node</button>
+                        </td>
+                    </tr>
+                `);
+            });
+        }
+
+        function openIndividualProfileHub(studentName) {
+            document.getElementById('hub-student-title').innerText = studentName;
+            
+            const avatarNode = document.getElementById('hub-avatar');
+            avatarNode.innerText = studentName.charAt(0);
+            avatarNode.style.backgroundColor = calculateAvatarColorSignature(studentName);
+
+            const studentAllTx = transactions.filter(t => t.name === studentName);
+            const cumulativeTotal = studentAllTx.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+            document.getElementById('hub-grand-total').innerText = `₱${cumulativeTotal.toFixed(2)}`;
+
+            const breakdownBox = document.getElementById('hub-fund-progress-rows');
+            breakdownBox.innerHTML = '';
+
+            managedFundsList.forEach(fund => {
+                const paymentsToFund = studentAllTx.filter(t => t.purpose === fund);
+                const totalPaidToFund = paymentsToFund.reduce((s, c) => s + parseFloat(c.amount), 0);
+                const hasCleared = totalPaidToFund > 0;
+
+                breakdownBox.insertAdjacentHTML('beforeend', `
+                    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.01);">
+                        <span style="font-size:0.85rem; font-weight:600; color:#cbd5e1;">${fund}</span>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="font-size:0.85rem; font-weight:700; color:${hasCleared ? 'var(--neon-green)' : 'var(--text-muted)'}">₱${totalPaidToFund.toFixed(2)}</span>
+                            <span class="badge ${hasCleared ? 'badge-paid' : 'badge-unpaid'}" style="font-size:0.6rem;">${hasCleared ? 'Archived' : 'Open'}</span>
+                        </div>
+                    </div>
+                `);
+            });
+
+            document.getElementById('profileHubWindowModal').style.display = 'flex';
+        }
+
+        function closeIndividualProfileHub() {
+            document.getElementById('profileHubWindowModal').style.display = 'none';
+        }
+
+        function executePrintReportSystem() {
+            const monitorSelectedFund = document.getElementById('monitor-fund-selector').value;
+            const printWrapper = document.getElementById('print-data-output-wrapper');
+            
+            if(!monitorSelectedFund) {
+                alert("Please select an active target ledger layout to print.");
+                return;
+            }
+
+            let htmlFormContent = `
+                <h3 style="margin-bottom:15px; font-size:1.1rem;">Master Account Status Sheet for Fund: ${monitorSelectedFund}</h3>
+                <table style="width:100%; border:1px solid #000;">
+                    <thead>
+                        <tr>
+                            <th>Student Name Configuration Node</th>
+                            <th>Section</th>
+                            <th>Status Matrix</th>
+                            <th>Credit Allocation Volume</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            studentRoster.sort().forEach(name => {
+                const fundPayments = transactions.filter(t => t.name === name && t.purpose === monitorSelectedFund);
+                const sumAmount = fundPayments.reduce((s, i) => s + parseFloat(i.amount), 0);
+                const clearToken = sumAmount > 0 ? "PAID / ARCHIVED" : "OUTSTANDING UNPAID";
+
+                htmlFormContent += `
+                    <tr>
+                        <td><b>${name}</b></td>
+                        <td>BSIT 1E</td>
+                        <td>${clearToken}</td>
+                        <td>₱${sumAmount.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            htmlFormContent += `</tbody></table>`;
+            printWrapper.innerHTML = htmlFormContent;
+            window.print();
+        }
+    </script>
+</body>
+</html>
